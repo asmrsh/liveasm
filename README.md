@@ -1,0 +1,18 @@
+# `liveasm`
+
+Pure x86_64 Linux GAS assembly **live REPL & in-process JIT instruction evaluator** (`kind = "bin"`, zero libc, powered by [`jit`](https://github.com/asmrsh/jit)).
+
+## Features
+
+- **In-Process W^X Execution**: Assembles x86_64 GAS instructions on the fly and runs the raw machine code in-process inside a `jit` W^X buffer (`PROT_READ | PROT_EXEC`).
+- **Persistent Register State**: `rax`, `rbx`, `rcx`, `rdx`, `rsi`, `rdi`, `r8`–`r11` persist across REPL lines!
+- **REPL Commands**: `:regs` (dump all registers), `:reset` (zero all registers), `:quit` / EOF.
+- **One-Shot Eval**: `liveasm -e "movq \$40, %rax; addq \$2, %rax"`.
+
+## Install & Run
+
+```sh
+asmr x liveasm -e 'movq $40, %rax; addq $2, %rax'
+# or interactive REPL:
+asmr install liveasm && liveasm
+```
