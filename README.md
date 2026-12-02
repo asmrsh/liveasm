@@ -16,3 +16,7 @@ asmr x liveasm -e 'movq $40, %rax; addq $2, %rax'
 # or interactive REPL:
 asmr install liveasm && liveasm
 ```
+
+## Documentation
+
+[Project documentation](https://asmrsh.github.io/liveasm/) is generated from the package manifest and assembly source. Run `asmr docs` to open the same reference locally.
