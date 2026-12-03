@@ -11,6 +11,3 @@ symbol_prefix = "liveasm_"
 license = "MIT"
 repository = "https://github.com/asmrsh/liveasm"
 description = "Pure x86_64 GAS assembly live REPL and in-process JIT instruction evaluator (powered by jit, zero libc)"
-
-[dependencies]
-jit = "^0.1"

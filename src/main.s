@@ -1,15 +1,10 @@
 # src/main.s — `liveasm`: Pure x86_64 GAS Live Assembly REPL & JIT Evaluator
 # Powered by `jit` (W^X executable memory). Zero libc, strict System V ABI.
 
-.equ SYS_READ,      0
-.equ SYS_WRITE,     1
-.equ SYS_OPEN,      2
-.equ SYS_CLOSE,     3
-.equ SYS_FORK,      57
-.equ SYS_EXECVE,    59
-.equ SYS_EXIT,      60
-.equ SYS_WAIT4,     61
-.equ SYS_UNLINK,    87
+.include "asmr-reuse/gas-macros/gas_equ.inc"
+.include "asmr-reuse/gas-macros/gas_enum.inc"
+gas_enum SYS_, 0, READ, WRITE, OPEN, CLOSE
+gas_equ SYS_, "FORK, 57", "EXECVE, 59", "EXIT, 60", "WAIT4, 61", "UNLINK, 87"
 
 .equ O_RDONLY,      0
 .equ O_WRONLY_CT,   0x241       # O_WRONLY | O_CREAT | O_TRUNC

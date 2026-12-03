@@ -17,6 +17,8 @@ asmr x liveasm -e 'movq $40, %rax; addq $2, %rax'
 asmr install liveasm && liveasm
 ```
 
+To build from source, use ASMR 0.10 or later. Run `asmr sync` to restore the JIT exports and GAS macros in `asmr.reuse.lock`, then run `asmr build`.
+
 ## Documentation
 
 [Project documentation](https://asmrsh.github.io/liveasm/) is generated from the package manifest and assembly source. Run `asmr docs` to open the same reference locally.
