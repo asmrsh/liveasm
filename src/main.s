@@ -8,6 +8,8 @@
 .include "asmr-reuse/gas-macros/gas_push.inc"
 .include "asmr-reuse/gas-macros/gas_equ.inc"
 .include "asmr-reuse/gas-macros/gas_enum.inc"
+.include "asmr-reuse/std/std_hex_digits.inc"
+.include "asmr-reuse/std/std_hex_encode_body.inc"
 gas_enum SYS_, 0, READ, WRITE, OPEN, CLOSE
 gas_equ SYS_, "FORK, 57", "EXECVE, 59", "EXIT, 60", "WAIT4, 61", "UNLINK, 87"
 
@@ -64,7 +66,7 @@ la_nl:        .ascii "\n"
 gas_ascii_len la_eq_hex, " = 0x"
 la_lparen:    .ascii " ("
 la_rparen:    .ascii ")\n"
-la_hex_chars: .ascii "0123456789abcdef"
+std_hex_digits la_hex_chars
 
 la_reg_names:
     .ascii "rax\0rbx\0rcx\0rdx\0rsi\0rdi\0r8 \0r9 \0r10\0r11\0"
@@ -100,65 +102,27 @@ liveasm_write:
 
 # liveasm_print_u64_hex(rdi=val)
 liveasm_print_u64_hex:
-    pushq %r12
-    movq  %rdi, %r12
-    leaq  la_num_buf(%rip), %rsi
-    leaq  la_hex_chars(%rip), %r8
-    movq  $15, %rcx
-.Llph_l:
-    movq  %r12, %rax
-    andq  $15, %rax
-    movzbl (%r8,%rax,1), %edx
-    movb  %dl, (%rsi,%rcx,1)
-    shrq  $4, %r12
-    decq  %rcx
-    jns   .Llph_l
-    movq  $1, %rdi
+    bswapq %rdi
+    pushq %rdi
+    movq  %rsp, %rdi
+    movl  $8, %esi
+    leaq  la_num_buf(%rip), %rdx
+    std_hex_encode_body la_hex_chars
+    addq  $8, %rsp
     movq  $16, %rdx
-    call  liveasm_write
-    popq  %r12
-    ret
+    jmp   .Lwrite_number
 
 # liveasm_print_u64_dec(rdi=val)
 liveasm_print_u64_dec:
-    pushq %rbx
-    movq  %rdi, %rax
-    leaq  la_num_buf(%rip), %r8
-    testq %rax, %rax
-    jnz   .Llpd_c
-    movb  $'0', (%r8)
-    movq  $1, %rdx
-    jmp   .Llpd_wr
-.Llpd_c:
-    xorq  %rcx, %rcx
-    movq  $10, %rbx
-.Llpd_div:
-    xorq  %rdx, %rdx
-    divq  %rbx
-    addb  $'0', %dl
-    movb  %dl, (%r8,%rcx,1)
-    incq  %rcx
-    testq %rax, %rax
-    jnz   .Llpd_div
-    movq  %rcx, %rdx
-    xorq  %r9, %r9
-    leaq  -1(%rcx), %r10
-.Llpd_rev:
-    cmpq  %r10, %r9
-    jae   .Llpd_wr
-    movb  (%r8,%r9,1), %bl
-    movb  (%r8,%r10,1), %r11b
-    movb  %r11b, (%r8,%r9,1)
-    movb  %bl, (%r8,%r10,1)
-    incq  %r9
-    decq  %r10
-    jmp   .Llpd_rev
-.Llpd_wr:
+    subq  $8, %rsp
+    leaq  la_num_buf(%rip), %rsi
+    call  mem_u64_to_dec
+    addq  $8, %rsp
+    movq  %rax, %rdx
+.Lwrite_number:
     movq  $1, %rdi
-    movq  %r8, %rsi
-    call  liveasm_write
-    popq  %rbx
-    ret
+    leaq  la_num_buf(%rip), %rsi
+    jmp   liveasm_write
 
 # liveasm_print_reg(rdi=idx 0..9)
 liveasm_print_reg:
