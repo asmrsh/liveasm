@@ -3,6 +3,7 @@
 
 .include "asmr-reuse/linux/linux_syscall0.inc"
 .include "asmr-reuse/linux/linux_syscall1.inc"
+.include "asmr-reuse/gas-macros/gas_ascii_len.inc"
 .include "asmr-reuse/gas-macros/gas_pop.inc"
 .include "asmr-reuse/gas-macros/gas_push.inc"
 .include "asmr-reuse/gas-macros/gas_equ.inc"
@@ -13,11 +14,30 @@ gas_equ SYS_, "FORK, 57", "EXECVE, 59", "EXIT, 60", "WAIT4, 61", "UNLINK, 87"
 .equ O_RDONLY,      0
 .equ O_WRONLY_CT,   0x241       # O_WRONLY | O_CREAT | O_TRUNC
 
+.macro liveasm_write_label label, length, fd=1
+    movq  $\fd, %rdi
+    leaq  \label(%rip), %rsi
+    movq  $\length, %rdx
+    call  liveasm_write
+.endm
+
+# Build the NUL-terminated argv in the caller's stack buffer and run it.
+.macro liveasm_run_argv command, args:vararg
+    .set .Largv_offset\@, 0
+    .irp arg, \command, \args
+        leaq  \arg(%rip), %rax
+        movq  %rax, .Largv_offset\@(%rsp)
+        .set .Largv_offset\@, .Largv_offset\@ + 8
+    .endr
+    movq  $0, .Largv_offset\@(%rsp)
+    leaq  \command(%rip), %rdi
+    movq  %rsp, %rsi
+    call  liveasm_run_proc
+.endm
+
 .section .rodata
-la_ver:       .ascii "liveasm 0.1.1 (x86_64-linux-gas, jit-powered)\n"
-.equ la_ver_len, . - la_ver
-la_usage:     .ascii "Usage: liveasm [-e '<gas asm>'] [--version] [--help]\n  REPL commands: :regs  :reset  :quit\n"
-.equ la_usage_len, . - la_usage
+gas_ascii_len la_ver, "liveasm 0.1.1 (x86_64-linux-gas, jit-powered)\n"
+gas_ascii_len la_usage, "Usage: liveasm [-e '<gas asm>'] [--version] [--help]\n  REPL commands: :regs  :reset  :quit\n"
 la_flag_e:    .asciz "-e"
 la_flag_v1:   .asciz "--version"
 la_flag_v2:   .asciz "-V"
@@ -38,13 +58,10 @@ la_arg_bin:   .asciz "binary"
 la_arg_j:     .asciz "-j"
 la_arg_text:  .asciz ".text"
 
-la_err_asm:   .ascii "liveasm: assembly failed\n"
-.equ la_err_asm_len, . - la_err_asm
-la_err_jit:   .ascii "liveasm: jit execution failed\n"
-.equ la_err_jit_len, . - la_err_jit
+gas_ascii_len la_err_asm, "liveasm: assembly failed\n"
+gas_ascii_len la_err_jit, "liveasm: jit execution failed\n"
 la_nl:        .ascii "\n"
-la_eq_hex:    .ascii " = 0x"
-.equ la_eq_hex_len, . - la_eq_hex
+gas_ascii_len la_eq_hex, " = 0x"
 la_lparen:    .ascii " ("
 la_rparen:    .ascii ")\n"
 la_hex_chars: .ascii "0123456789abcdef"
@@ -153,28 +170,19 @@ liveasm_print_reg:
     movq  $3, %rdx
     call  liveasm_write
 
-    movq  $1, %rdi
-    leaq  la_eq_hex(%rip), %rsi
-    movq  $la_eq_hex_len, %rdx
-    call  liveasm_write
+    liveasm_write_label la_eq_hex, la_eq_hex_len
 
     leaq  la_regs(%rip), %rax
     movq  (%rax,%r12,8), %rdi
     call  liveasm_print_u64_hex
 
-    movq  $1, %rdi
-    leaq  la_lparen(%rip), %rsi
-    movq  $2, %rdx
-    call  liveasm_write
+    liveasm_write_label la_lparen, 2
 
     leaq  la_regs(%rip), %rax
     movq  (%rax,%r12,8), %rdi
     call  liveasm_print_u64_dec
 
-    movq  $1, %rdi
-    leaq  la_rparen(%rip), %rsi
-    movq  $2, %rdx
-    call  liveasm_write
+    liveasm_write_label la_rparen, 2
     popq  %r12
     ret
 
@@ -270,40 +278,12 @@ liveasm_eval:
     linux_syscall1 $SYS_CLOSE, %r13
 
     # 2. Run /usr/bin/as /tmp/liveasm_tmp.s -o /tmp/liveasm_tmp.o
-    leaq  la_as_path(%rip), %rax
-    movq  %rax, 0(%rsp)
-    leaq  la_tmp_s(%rip), %rax
-    movq  %rax, 8(%rsp)
-    leaq  la_arg_o(%rip), %rax
-    movq  %rax, 16(%rsp)
-    leaq  la_tmp_o(%rip), %rax
-    movq  %rax, 24(%rsp)
-    movq  $0, 32(%rsp)
-    leaq  la_as_path(%rip), %rdi
-    movq  %rsp, %rsi
-    call  liveasm_run_proc
+    liveasm_run_argv la_as_path, la_tmp_s, la_arg_o, la_tmp_o
     testq %rax, %rax
     jnz   .Lle_err_asm
 
     # 3. Run /usr/bin/objcopy -O binary -j .text /tmp/liveasm_tmp.o /tmp/liveasm_tmp.bin
-    leaq  la_oc_path(%rip), %rax
-    movq  %rax, 0(%rsp)
-    leaq  la_arg_Ob(%rip), %rax
-    movq  %rax, 8(%rsp)
-    leaq  la_arg_bin(%rip), %rax
-    movq  %rax, 16(%rsp)
-    leaq  la_arg_j(%rip), %rax
-    movq  %rax, 24(%rsp)
-    leaq  la_arg_text(%rip), %rax
-    movq  %rax, 32(%rsp)
-    leaq  la_tmp_o(%rip), %rax
-    movq  %rax, 40(%rsp)
-    leaq  la_tmp_bin(%rip), %rax
-    movq  %rax, 48(%rsp)
-    movq  $0, 56(%rsp)
-    leaq  la_oc_path(%rip), %rdi
-    movq  %rsp, %rsi
-    call  liveasm_run_proc
+    liveasm_run_argv la_oc_path, la_arg_Ob, la_arg_bin, la_arg_j, la_arg_text, la_tmp_o, la_tmp_bin
     testq %rax, %rax
     jnz   .Lle_err_asm
 
@@ -376,18 +356,12 @@ liveasm_eval:
     movq  %r13, %rdi
     call  jit_destroy
 .Lle_err_jit:
-    movq  $2, %rdi
-    leaq  la_err_jit(%rip), %rsi
-    movq  $la_err_jit_len, %rdx
-    call  liveasm_write
+    liveasm_write_label la_err_jit, la_err_jit_len, 2
     movq  $-1, %rax
     jmp   .Lle_done
 
 .Lle_err_asm:
-    movq  $2, %rdi
-    leaq  la_err_asm(%rip), %rsi
-    movq  $la_err_asm_len, %rdx
-    call  liveasm_write
+    liveasm_write_label la_err_asm, la_err_asm_len, 2
     movq  $-1, %rax
 .Lle_done:
     addq  $72, %rsp
@@ -509,17 +483,11 @@ _start:
     jmp   .Lrst_l
 
 .Lshow_ver:
-    movq  $1, %rdi
-    leaq  la_ver(%rip), %rsi
-    movq  $la_ver_len, %rdx
-    call  liveasm_write
+    liveasm_write_label la_ver, la_ver_len
     jmp   .Lexit_ok
 
 .Lshow_help:
-    movq  $1, %rdi
-    leaq  la_usage(%rip), %rsi
-    movq  $la_usage_len, %rdx
-    call  liveasm_write
+    liveasm_write_label la_usage, la_usage_len
 
 .Lexit_ok:
     movq  $SYS_EXIT, %rax
