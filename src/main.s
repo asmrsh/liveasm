@@ -118,7 +118,7 @@ liveasm_write:
 # liveasm_print_u64_hex(rdi=val)
 liveasm_print_u64_hex:
     bswapq %rdi
-    pushq %rdi
+    gas_push rdi
     movq  %rsp, %rdi
     movl  $8, %esi
     leaq  la_num_buf(%rip), %rdx
@@ -141,7 +141,7 @@ liveasm_print_u64_dec:
 
 # liveasm_print_reg(rdi=idx 0..9)
 liveasm_print_reg:
-    pushq %r12
+    gas_push r12
     movq  %rdi, %r12
     leaq  la_reg_names(%rip), %rsi
     leaq  (%rsi,%r12,4), %rsi
@@ -162,11 +162,11 @@ liveasm_print_reg:
     call  liveasm_print_u64_dec
 
     liveasm_write_label la_rparen
-    popq  %r12
+    gas_pop r12
     ret
 
 liveasm_print_all_regs:
-    pushq %r12
+    gas_push r12
     xorq  %r12, %r12
 .Llpar_l:
     cmpq  $10, %r12
@@ -176,12 +176,12 @@ liveasm_print_all_regs:
     incq  %r12
     jmp   .Llpar_l
 .Llpar_d:
-    popq  %r12
+    gas_pop r12
     ret
 
 # liveasm_run_proc(rdi=path, rsi=argv) -> rax = exit_status (0 = ok)
 liveasm_run_proc:
-    pushq %rbp
+    gas_push rbp
     movq  %rsp, %rbp
     gas_push r12, r13
     subq  $16, %rsp             # [rsp] = wait status
@@ -220,7 +220,7 @@ liveasm_run_proc:
 
 # liveasm_eval(rdi=asm_cstr) -> rax = 0 ok, -1 err
 liveasm_eval:
-    pushq %rbp
+    gas_push rbp
     movq  %rsp, %rbp
     gas_push r12, r13, r14
     subq  $72, %rsp             # [rsp..63] = argv array
