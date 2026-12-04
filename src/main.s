@@ -38,6 +38,23 @@ gas_equ SYS_, "FORK, 57", "EXECVE, 59", "WAIT4, 61", "UNLINK, 87"
     call  liveasm_run_proc
 .endm
 
+# Emit assembler text using the shared layout of the ten persisted registers.
+.macro liveasm_reg_moves emit
+    .irp slot, "rax,0", "rbx,8", "rcx,16", "rdx,24", "rsi,32", "rdi,40,late", "r8,48", "r9,56", "r10,64", "r11,72"
+        \emit \slot
+    .endr
+.endm
+
+.macro liveasm_reg_load reg, offset, late=
+    .ifb \late
+        .ascii "movq \offset(%r12), %\reg\n"
+    .endif
+.endm
+
+.macro liveasm_reg_store reg, offset, late=
+    .ascii "movq %\reg, \offset(%r12)\n"
+.endm
+
 .section .rodata
 gas_ascii_len la_ver, "liveasm 0.1.1 (x86_64-linux-gas, jit-powered)\n"
 gas_ascii_len la_usage, "Usage: liveasm [-e '<gas asm>'] [--version] [--help]\n  REPL commands: :regs  :reset  :quit\n"
@@ -74,17 +91,14 @@ la_reg_names:
 
 la_prologue:
     .ascii ".text\npushq %rbx\npushq %r12\nmovq %rdi, %r12\n"
-    .ascii "movq 0(%r12), %rax\nmovq 8(%r12), %rbx\nmovq 16(%r12), %rcx\n"
-    .ascii "movq 24(%r12), %rdx\nmovq 32(%r12), %rsi\nmovq 48(%r12), %r8\n"
-    .ascii "movq 56(%r12), %r9\nmovq 64(%r12), %r10\nmovq 72(%r12), %r11\n"
+    liveasm_reg_moves liveasm_reg_load
     .ascii "movq 40(%r12), %rdi\n"
 .equ la_prologue_len, . - la_prologue
 
 la_epilogue:
-    .ascii "\nmovq %rax, 0(%r12)\nmovq %rbx, 8(%r12)\nmovq %rcx, 16(%r12)\n"
-    .ascii "movq %rdx, 24(%r12)\nmovq %rsi, 32(%r12)\nmovq %rdi, 40(%r12)\n"
-    .ascii "movq %r8, 48(%r12)\nmovq %r9, 56(%r12)\nmovq %r10, 64(%r12)\n"
-    .ascii "movq %r11, 72(%r12)\npopq %r12\npopq %rbx\nxorq %rax, %rax\nret\n"
+    .ascii "\n"
+    liveasm_reg_moves liveasm_reg_store
+    .ascii "popq %r12\npopq %rbx\nxorq %rax, %rax\nret\n"
 .equ la_epilogue_len, . - la_epilogue
 
 .section .bss
