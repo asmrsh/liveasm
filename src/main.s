@@ -430,6 +430,13 @@ liveasm_read_line:
     gas_pop r14, r13, r12
     ret
 
+# Set ZF when the string in %rdi differs from the named token.
+.macro liveasm_match_token token
+    leaq  \token(%rip), %rsi
+    call  mem_streq
+    testq %rax, %rax
+.endm
+
 .globl _start
 _start:
     movq  0(%rsp), %r12         # argc
@@ -441,34 +448,18 @@ _start:
 
     movq  8(%r13), %r14         # argv[1]
 
+    .irp flag, la_flag_v1, la_flag_v2
+        movq  %r14, %rdi
+        liveasm_match_token \flag
+        jnz   .Lshow_ver
+    .endr
+    .irp flag, la_flag_h1, la_flag_h2
+        movq  %r14, %rdi
+        liveasm_match_token \flag
+        jnz   .Lshow_help
+    .endr
     movq  %r14, %rdi
-    leaq  la_flag_v1(%rip), %rsi
-    call  mem_streq
-    testq %rax, %rax
-    jnz   .Lshow_ver
-
-    movq  %r14, %rdi
-    leaq  la_flag_v2(%rip), %rsi
-    call  mem_streq
-    testq %rax, %rax
-    jnz   .Lshow_ver
-
-    movq  %r14, %rdi
-    leaq  la_flag_h1(%rip), %rsi
-    call  mem_streq
-    testq %rax, %rax
-    jnz   .Lshow_help
-
-    movq  %r14, %rdi
-    leaq  la_flag_h2(%rip), %rsi
-    call  mem_streq
-    testq %rax, %rax
-    jnz   .Lshow_help
-
-    movq  %r14, %rdi
-    leaq  la_flag_e(%rip), %rsi
-    call  mem_streq
-    testq %rax, %rax
+    liveasm_match_token la_flag_e
     jz    .Lshow_help
 
     cmpq  $3, %r12
@@ -488,21 +479,15 @@ _start:
     jz    .Lrepl_loop           # skip blank lines
 
     leaq  la_line_buf(%rip), %rdi
-    leaq  la_cmd_quit(%rip), %rsi
-    call  mem_streq
-    testq %rax, %rax
+    liveasm_match_token la_cmd_quit
     jnz   .Lexit_ok
 
     leaq  la_line_buf(%rip), %rdi
-    leaq  la_cmd_regs(%rip), %rsi
-    call  mem_streq
-    testq %rax, %rax
+    liveasm_match_token la_cmd_regs
     jnz   .Ldo_regs
 
     leaq  la_line_buf(%rip), %rdi
-    leaq  la_cmd_rst(%rip), %rsi
-    call  mem_streq
-    testq %rax, %rax
+    liveasm_match_token la_cmd_rst
     jnz   .Ldo_reset
 
     leaq  la_line_buf(%rip), %rdi
