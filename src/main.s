@@ -14,8 +14,8 @@ gas_equ SYS_, "FORK, 57", "EXECVE, 59", "EXIT, 60", "WAIT4, 61", "UNLINK, 87"
 .equ O_RDONLY,      0
 .equ O_WRONLY_CT,   0x241       # O_WRONLY | O_CREAT | O_TRUNC
 
-.macro liveasm_write_label label, length, fd=1
-    movq  $\fd, %rdi
+.macro liveasm_write_label label, length, fd=$1
+    movq  \fd, %rdi
     leaq  \label(%rip), %rsi
     movq  $\length, %rdx
     call  liveasm_write
@@ -258,10 +258,7 @@ liveasm_eval:
     js    .Lle_err_asm
     movq  %rax, %r13            # fd
 
-    movq  %r13, %rdi
-    leaq  la_prologue(%rip), %rsi
-    movq  $la_prologue_len, %rdx
-    call  liveasm_write
+    liveasm_write_label la_prologue, la_prologue_len, %r13
 
     movq  %r12, %rdi
     call  mem_strlen
@@ -270,10 +267,7 @@ liveasm_eval:
     movq  %rax, %rdx
     call  liveasm_write
 
-    movq  %r13, %rdi
-    leaq  la_epilogue(%rip), %rsi
-    movq  $la_epilogue_len, %rdx
-    call  liveasm_write
+    liveasm_write_label la_epilogue, la_epilogue_len, %r13
 
     linux_syscall1 $SYS_CLOSE, %r13
 
@@ -307,15 +301,11 @@ liveasm_eval:
     linux_syscall1 $SYS_CLOSE, %r13
 
     # Clean up temp files
-    movq  $SYS_UNLINK, %rax
-    leaq  la_tmp_s(%rip), %rdi
-    syscall
-    movq  $SYS_UNLINK, %rax
-    leaq  la_tmp_o(%rip), %rdi
-    syscall
-    movq  $SYS_UNLINK, %rax
-    leaq  la_tmp_bin(%rip), %rdi
-    syscall
+    .irp path, la_tmp_s, la_tmp_o, la_tmp_bin
+        movq  $SYS_UNLINK, %rax
+        leaq  \path(%rip), %rdi
+        syscall
+    .endr
 
     cmpq  $0, %r14
     jle   .Lle_err_jit
@@ -356,12 +346,12 @@ liveasm_eval:
     movq  %r13, %rdi
     call  jit_destroy
 .Lle_err_jit:
-    liveasm_write_label la_err_jit, la_err_jit_len, 2
+    liveasm_write_label la_err_jit, la_err_jit_len, $2
     movq  $-1, %rax
     jmp   .Lle_done
 
 .Lle_err_asm:
-    liveasm_write_label la_err_asm, la_err_asm_len, 2
+    liveasm_write_label la_err_asm, la_err_asm_len, $2
     movq  $-1, %rax
 .Lle_done:
     addq  $72, %rsp
