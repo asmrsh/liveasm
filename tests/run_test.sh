@@ -3,7 +3,9 @@ set -euo pipefail
 
 # 1. --version
 ver=$(./build/liveasm --version)
-echo "$ver" | grep -q "liveasm 0.1.0"
+expected=$(sed -n 's/^version = "\(.*\)"$/\1/p' asmr.toml)
+test -n "$expected"
+echo "$ver" | grep -Fq "liveasm $expected"
 
 # 2. One-shot -e evaluation (in-process JIT execution!)
 out1=$(./build/liveasm -e 'movq $40, %rax; addq $2, %rax')

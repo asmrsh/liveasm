@@ -12,7 +12,7 @@ gas_equ SYS_, "FORK, 57", "EXECVE, 59", "EXIT, 60", "WAIT4, 61", "UNLINK, 87"
 .equ O_WRONLY_CT,   0x241       # O_WRONLY | O_CREAT | O_TRUNC
 
 .section .rodata
-la_ver:       .ascii "liveasm 0.1.0 (x86_64-linux-gas, jit-powered)\n"
+la_ver:       .ascii "liveasm 0.1.1 (x86_64-linux-gas, jit-powered)\n"
 .equ la_ver_len, . - la_ver
 la_usage:     .ascii "Usage: liveasm [-e '<gas asm>'] [--version] [--help]\n  REPL commands: :regs  :reset  :quit\n"
 .equ la_usage_len, . - la_usage
@@ -74,34 +74,6 @@ la_num_buf:   .skip 32
 la_envp:      .skip 8           # NULL-terminated empty envp
 
 .section .text
-
-liveasm_strlen:
-    xorq  %rax, %rax
-.Llsl_l:
-    cmpb  $0, (%rdi,%rax,1)
-    je    .Llsl_d
-    incq  %rax
-    jmp   .Llsl_l
-.Llsl_d:
-    ret
-
-liveasm_streq:
-    xorq  %rcx, %rcx
-.Llse_l:
-    movzbl (%rdi,%rcx,1), %eax
-    movzbl (%rsi,%rcx,1), %edx
-    cmpb  %dl, %al
-    jne   .Llse_no
-    testb %al, %al
-    jz    .Llse_yes
-    incq  %rcx
-    jmp   .Llse_l
-.Llse_yes:
-    movq  $1, %rax
-    ret
-.Llse_no:
-    xorq  %rax, %rax
-    ret
 
 liveasm_write:
     movq  $SYS_WRITE, %rax
@@ -287,7 +259,7 @@ liveasm_eval:
     call  liveasm_write
 
     movq  %r12, %rdi
-    call  liveasm_strlen
+    call  mem_strlen
     movq  %r13, %rdi
     movq  %r12, %rsi
     movq  %rax, %rdx
@@ -478,31 +450,31 @@ _start:
 
     movq  %r14, %rdi
     leaq  la_flag_v1(%rip), %rsi
-    call  liveasm_streq
+    call  mem_streq
     testq %rax, %rax
     jnz   .Lshow_ver
 
     movq  %r14, %rdi
     leaq  la_flag_v2(%rip), %rsi
-    call  liveasm_streq
+    call  mem_streq
     testq %rax, %rax
     jnz   .Lshow_ver
 
     movq  %r14, %rdi
     leaq  la_flag_h1(%rip), %rsi
-    call  liveasm_streq
+    call  mem_streq
     testq %rax, %rax
     jnz   .Lshow_help
 
     movq  %r14, %rdi
     leaq  la_flag_h2(%rip), %rsi
-    call  liveasm_streq
+    call  mem_streq
     testq %rax, %rax
     jnz   .Lshow_help
 
     movq  %r14, %rdi
     leaq  la_flag_e(%rip), %rsi
-    call  liveasm_streq
+    call  mem_streq
     testq %rax, %rax
     jz    .Lshow_help
 
@@ -524,19 +496,19 @@ _start:
 
     leaq  la_line_buf(%rip), %rdi
     leaq  la_cmd_quit(%rip), %rsi
-    call  liveasm_streq
+    call  mem_streq
     testq %rax, %rax
     jnz   .Lexit_ok
 
     leaq  la_line_buf(%rip), %rdi
     leaq  la_cmd_regs(%rip), %rsi
-    call  liveasm_streq
+    call  mem_streq
     testq %rax, %rax
     jnz   .Ldo_regs
 
     leaq  la_line_buf(%rip), %rdi
     leaq  la_cmd_rst(%rip), %rsi
-    call  liveasm_streq
+    call  mem_streq
     testq %rax, %rax
     jnz   .Ldo_reset
 
