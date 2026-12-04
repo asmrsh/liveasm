@@ -10,8 +10,9 @@
 .include "asmr-reuse/gas-macros/gas_enum.inc"
 .include "asmr-reuse/std/std_hex_digits.inc"
 .include "asmr-reuse/std/std_hex_encode_body.inc"
+.include "asmr-reuse/std/std_exit.inc"
 gas_enum SYS_, 0, READ, WRITE, OPEN, CLOSE
-gas_equ SYS_, "FORK, 57", "EXECVE, 59", "EXIT, 60", "WAIT4, 61", "UNLINK, 87"
+gas_equ SYS_, "FORK, 57", "EXECVE, 59", "WAIT4, 61", "UNLINK, 87"
 
 .equ O_RDONLY,      0
 .equ O_WRONLY_CT,   0x241       # O_WRONLY | O_CREAT | O_TRUNC
@@ -185,7 +186,7 @@ liveasm_run_proc:
     movq  %r13, %rsi
     leaq  la_envp(%rip), %rdx
     syscall
-    linux_syscall1 $SYS_EXIT, $127
+    std_exit $127
 
 .Llrp_parent:
     movq  %rax, %rdi
@@ -444,9 +445,7 @@ _start:
     liveasm_write_label la_usage, la_usage_len
 
 .Lexit_ok:
-    movq  $SYS_EXIT, %rax
-    xorq  %rdi, %rdi
-    syscall
+    std_exit $0
 
 .Lexit_err:
-    linux_syscall1 $SYS_EXIT, $1
+    std_exit $1
