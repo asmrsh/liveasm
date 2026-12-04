@@ -1,6 +1,8 @@
 # src/main.s — `liveasm`: Pure x86_64 GAS Live Assembly REPL & JIT Evaluator
 # Powered by `jit` (W^X executable memory). Zero libc, strict System V ABI.
 
+.include "asmr-reuse/linux/linux_syscall0.inc"
+.include "asmr-reuse/linux/linux_syscall1.inc"
 .include "asmr-reuse/gas-macros/gas_pop.inc"
 .include "asmr-reuse/gas-macros/gas_push.inc"
 .include "asmr-reuse/gas-macros/gas_equ.inc"
@@ -76,8 +78,7 @@ la_envp:      .skip 8           # NULL-terminated empty envp
 .section .text
 
 liveasm_write:
-    movq  $SYS_WRITE, %rax
-    syscall
+    linux_syscall0 $SYS_WRITE
     ret
 
 # liveasm_print_u64_hex(rdi=val)
@@ -201,8 +202,7 @@ liveasm_run_proc:
     movq  %rdi, %r12
     movq  %rsi, %r13
 
-    movq  $SYS_FORK, %rax
-    syscall
+    linux_syscall0 $SYS_FORK
     testq %rax, %rax
     js    .Llrp_err
     jnz   .Llrp_parent
@@ -213,17 +213,14 @@ liveasm_run_proc:
     movq  %r13, %rsi
     leaq  la_envp(%rip), %rdx
     syscall
-    movq  $SYS_EXIT, %rax
-    movq  $127, %rdi
-    syscall
+    linux_syscall1 $SYS_EXIT, $127
 
 .Llrp_parent:
     movq  %rax, %rdi
     movq  %rsp, %rsi
     xorq  %rdx, %rdx
     xorq  %r10, %r10
-    movq  $SYS_WAIT4, %rax
-    syscall
+    linux_syscall0 $SYS_WAIT4
     movl  0(%rsp), %eax
     jmp   .Llrp_done
 
@@ -270,9 +267,7 @@ liveasm_eval:
     movq  $la_epilogue_len, %rdx
     call  liveasm_write
 
-    movq  $SYS_CLOSE, %rax
-    movq  %r13, %rdi
-    syscall
+    linux_syscall1 $SYS_CLOSE, %r13
 
     # 2. Run /usr/bin/as /tmp/liveasm_tmp.s -o /tmp/liveasm_tmp.o
     leaq  la_as_path(%rip), %rax
@@ -329,9 +324,7 @@ liveasm_eval:
     syscall
     movq  %rax, %r14            # code_len
 
-    movq  $SYS_CLOSE, %rax
-    movq  %r13, %rdi
-    syscall
+    linux_syscall1 $SYS_CLOSE, %r13
 
     # Clean up temp files
     movq  $SYS_UNLINK, %rax
@@ -549,6 +542,4 @@ _start:
     syscall
 
 .Lexit_err:
-    movq  $SYS_EXIT, %rax
-    movq  $1, %rdi
-    syscall
+    linux_syscall1 $SYS_EXIT, $1
