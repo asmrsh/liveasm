@@ -1,6 +1,8 @@
 # src/main.s — `liveasm`: Pure x86_64 GAS Live Assembly REPL & JIT Evaluator
 # Powered by `jit` (W^X executable memory). Zero libc, strict System V ABI.
 
+.include "asmr-reuse/gas-macros/gas_pop.inc"
+.include "asmr-reuse/gas-macros/gas_push.inc"
 .include "asmr-reuse/gas-macros/gas_equ.inc"
 .include "asmr-reuse/gas-macros/gas_enum.inc"
 gas_enum SYS_, 0, READ, WRITE, OPEN, CLOSE
@@ -221,8 +223,7 @@ liveasm_print_all_regs:
 liveasm_run_proc:
     pushq %rbp
     movq  %rsp, %rbp
-    pushq %r12
-    pushq %r13
+    gas_push r12, r13
     subq  $16, %rsp             # [rsp] = wait status
 
     movq  %rdi, %r12
@@ -258,18 +259,14 @@ liveasm_run_proc:
     movq  $-1, %rax
 .Llrp_done:
     addq  $16, %rsp
-    popq  %r13
-    popq  %r12
-    popq  %rbp
+    gas_pop r13, r12, rbp
     ret
 
 # liveasm_eval(rdi=asm_cstr) -> rax = 0 ok, -1 err
 liveasm_eval:
     pushq %rbp
     movq  %rsp, %rbp
-    pushq %r12
-    pushq %r13
-    pushq %r14
+    gas_push r12, r13, r14
     subq  $72, %rsp             # [rsp..63] = argv array
 
     movq  %rdi, %r12            # asm_cstr
@@ -429,17 +426,12 @@ liveasm_eval:
     movq  $-1, %rax
 .Lle_done:
     addq  $72, %rsp
-    popq  %r14
-    popq  %r13
-    popq  %r12
-    popq  %rbp
+    gas_pop r14, r13, r12, rbp
     ret
 
 # liveasm_read_line(rdi=buf, rsi=max_len) -> rax = len (or -1 on EOF)
 liveasm_read_line:
-    pushq %r12
-    pushq %r13
-    pushq %r14
+    gas_push r12, r13, r14
     movq  %rdi, %r12
     movq  %rsi, %r13
     decq  %r13
@@ -470,9 +462,7 @@ liveasm_read_line:
     movb  $0, (%r12,%r14,1)
     movq  %r14, %rax
 .Llrl_done:
-    popq  %r14
-    popq  %r13
-    popq  %r12
+    gas_pop r14, r13, r12
     ret
 
 .globl _start
