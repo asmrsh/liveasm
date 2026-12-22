@@ -40,13 +40,13 @@ gas_equ SYS_, "FORK, 57", "EXECVE, 59", "WAIT4, 61", "UNLINK, 87"
 
 # Emit assembler text using the shared layout of the ten persisted registers.
 .macro liveasm_reg_moves emit
-    .irp slot, "rax,0", "rbx,8", "rcx,16", "rdx,24", "rsi,32", "rdi,40,late", "r8,48", "r9,56", "r10,64", "r11,72"
+    .irp slot, "rax,0", "rbx,8", "rcx,16", "rdx,24", "rsi,32", "rdi,40,1", "r8,48", "r9,56", "r10,64", "r11,72"
         \emit \slot
     .endr
 .endm
 
-.macro liveasm_reg_load reg, offset, late=
-    .ifb \late
+.macro liveasm_reg_load reg, offset, late=0
+    .if 1 - \late
         .ascii "movq \offset(%r12), %\reg\n"
     .endif
 .endm
